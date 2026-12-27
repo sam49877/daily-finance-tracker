@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Finance Tracker" />
+  <title>Daily Finance Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-10">
+
+  <!-- LOGIN SCREEN -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <h1 class="text-xl font-semibold text-white mb-1">Daily Finance Tracker</h1>
+      <p class="text-sm text-slate-400 mb-6">Sign in to access your Supabase ledger.</p>
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Email</label>
+          <input id="login-email" type="email" required autocomplete="email"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Password</label>
+          <input id="login-password" type="password" required autocomplete="current-password"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button type="submit"
+          class="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium py-2.5 rounded-lg text-sm transition">
+          Sign In
+        </button>
+        <p id="auth-error" class="text-xs text-rose-400 hidden"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app-screen" class="hidden max-w-5xl mx-auto p-3 sm:p-6 space-y-5">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold text-white">Daily Finance Tracker</h1>
+        <p class="text-xs text-slate-400 truncate" id="user-email"></p>
+      </div>
+      <div class="flex items-center justify-between sm:justify-end gap-2">
+        <input id="month-filter" type="month"
+          class="flex-1 sm:flex-none bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-indigo-500" />
+        <button id="logout-btn"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg text-sm transition whitespace-nowrap">
+          Logout
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+        <p class="text-[11px] sm:text-xs text-slate-400">Income</p>
+        <p id="sum-income" class="text-lg sm:text-xl font-bold text-emerald-400 mt-1">₹0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+        <p class="text-[11px] sm:text-xs text-slate-400">My True Expense</p>
+        <p id="sum-expense" class="text-lg sm:text-xl font-bold text-rose-400 mt-1">₹0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+        <p class="text-[11px] sm:text-xs text-slate-400">Savings</p>
+        <p id="sum-saving" class="text-lg sm:text-xl font-bold text-indigo-400 mt-1">₹0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 sm:p-4">
+        <p class="text-[11px] sm:text-xs text-slate-400">Pending Splits</p>
+        <p id="sum-receivable" class="text-lg sm:text-xl font-bold text-amber-400 mt-1">₹0</p>
+      </div>
+    </div>
+
+    <!-- Add Entry Form -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+      <h2 class="text-sm font-semibold text-white mb-3.5">Add Daily Entry</h2>
+      <form id="entry-form" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Date</label>
+          <input id="entry-date" type="date" required
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Type</label>
+          <select id="entry-type" required
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white">
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+            <option value="saving">Saving</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Category</label>
+          <select id="entry-category" required
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white">
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Sub-Category</label>
+          <select id="entry-subcategory"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white">
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Amount (₹)</label>
+          <input id="entry-amount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="250"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Need / Want</label>
+          <select id="entry-spending-type"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white">
+            <option value="need">Need</option>
+            <option value="want">Want</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Payment Mode</label>
+          <select id="entry-payment-mode"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+            <option value="Card">Card</option>
+            <option value="Bank">Bank</option>
+          </select>
+        </div>
+        <div class="col-span-2 lg:col-span-1">
+          <label class="block text-xs text-slate-400 mb-1">Note</label>
+          <input id="entry-note" type="text" placeholder="Ice cream, team lunch..."
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white" />
+        </div>
+
+        <!-- Split / Group payment toggle -->
+        <div class="col-span-2 lg:col-span-4 flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="entry-is-split" type="checkbox" class="w-4 h-4 rounded bg-slate-800 border-slate-700 text-indigo-600" />
+            Group payment / split (others owe me)
+          </label>
+          <div id="split-fields" class="hidden flex items-center gap-2">
+            <input id="entry-my-share" type="number" inputmode="decimal" step="0.01" min="0" placeholder="My share (₹)"
+              class="flex-1 sm:w-36 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white" />
+            <select id="entry-split-status"
+              class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white">
+              <option value="pending">Pending</option>
+              <option value="settled">Settled</option>
+            </select>
+          </div>
+          <button type="submit"
+            class="w-full sm:w-auto sm:ml-auto bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-medium px-5 py-2.5 sm:py-2 rounded-lg text-sm transition">
+            Save Entry
+          </button>
+        </div>
+      </form>
+      <p id="form-msg" class="text-xs mt-2 hidden"></p>
+    </div>
+
+    <!-- Entries Section -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-white">Entries</h2>
+        <span id="entry-count" class="text-xs text-slate-400">0 entries</span>
+      </div>
+
+      <!-- Mobile Card View -->
+      <div id="entries-mobile" class="md:hidden divide-y divide-slate-800"></div>
+
+      <!-- Desktop Table View -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-800/50 text-xs text-slate-400 uppercase">
+            <tr>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Category</th>
+              <th class="px-4 py-3">Note</th>
+              <th class="px-4 py-3">Mode</th>
+              <th class="px-4 py-3 text-right">Amount</th>
+              <th class="px-4 py-3 text-center">Split</th>
+              <th class="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="entries-body" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========================================================
+    // Paste your Project URL from Supabase → Data API
+    // ========================================================
+    const SUPABASE_URL = 'https://fbvcafostxmrtizolsuu.supabase.co/'; 
+    const SUPABASE_KEY = 'sb_publishable_YdZXSrfmQCmRaTupRa8Irg_48Z20kXX';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const CATEGORIES = {
+      expense: {
+        Food: ['Snacks', 'Tea / Coffee', 'Office Lunch', 'Groceries', 'Swiggy / Zomato', 'Eating Out', 'Team / Group'],
+        Commute: ['Train / Metro', 'Auto / Cab', 'Petrol', 'Bus'],
+        Social: ['Party', 'Outing', 'Gifts'],
+        Bills: ['Mobile / Internet', 'Electricity', 'Subscriptions', 'Rent'],
+        Shopping: ['Clothes', 'Electronics', 'Personal Care', 'Household'],
+        Other: ['Medical', 'Misc']
+      },
+      income: {
+        Salary: ['Monthly Salary', 'Bonus'],
+        Trading: ['Profit / Dividend'],
+        Other: ['Payback / Refund', 'Misc Income']
+      },
+      saving: {
+        Challenge: ['Daily Challenge', 'Monthly Corpus'],
+        Investment: ['Mutual Fund / SIP', 'Stocks', 'FD / RD']
+      }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function updateCategories() {
+      const type = el('entry-type').value;
+      const cats = Object.keys(CATEGORIES[type]);
+      el('entry-category').innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      updateSubCategories();
+    }
+
+    function updateSubCategories() {
+      const type = el('entry-type').value;
+      const cat = el('entry-category').value;
+      const subs = CATEGORIES[type][cat] || [];
+      el('entry-subcategory').innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+
+    el('entry-type').addEventListener('change', updateCategories);
+    el('entry-category').addEventListener('change', updateSubCategories);
+    el('entry-is-split').addEventListener('change', (e) => {
+      el('split-fields').classList.toggle('hidden', !e.target.checked);
+    });
+
+    const today = new Date().toISOString().split('T')[0];
+    el('entry-date').value = today;
+    el('month-filter').value = today.slice(0, 7);
+    updateCategories();
+
+    const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+    async function checkSession() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        el('auth-screen').classList.add('hidden');
+        el('app-screen').classList.remove('hidden');
+        el('user-email').textContent = session.user.email;
+        loadEntries();
+      } else {
+        el('auth-screen').classList.remove('hidden');
+        el('app-screen').classList.add('hidden');
+      }
+    }
+
+    el('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      el('auth-error').classList.add('hidden');
+      const { error } = await db.auth.signInWithPassword({
+        email: el('login-email').value.trim(),
+        password: el('login-password').value
+      });
+      if (error) {
+        el('auth-error').textContent = error.message;
+        el('auth-error').classList.remove('hidden');
+      } else {
+        checkSession();
+      }
+    });
+
+    el('logout-btn').addEventListener('click', async () => {
+      await db.auth.signOut();
+      checkSession();
+    });
+
+    async function loadEntries() {
+      const month = el('month-filter').value;
+      const startDate = `${month}-01`;
+      const [y, m] = month.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const endDate = `${month}-${String(lastDay).padStart(2, '0')}`;
+
+      const { data, error } = await db
+        .from('v_daily_entries_summary')
+        .select('*')
+        .gte('entry_date', startDate)
+        .lte('entry_date', endDate)
+        .order('entry_date', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error(error);
+        return;
+      }
+
+      let income = 0, expense = 0, saving = 0, receivable = 0;
+      const tableRows = [];
+      const mobileCards = [];
+
+      data.forEach(row => {
+        if (row.type === 'income') income += Number(row.amount);
+        if (row.type === 'expense') expense += Number(row.effective_amount);
+        if (row.type === 'saving') saving += Number(row.amount);
+        receivable += Number(row.receivable_amount || 0);
+
+        const typeColor = row.type === 'income' ? 'text-emerald-400' : row.type === 'saving' ? 'text-indigo-400' : 'text-rose-400';
+        const splitBadge = row.is_split
+          ? `<button onclick="toggleSplit('${row.id}', '${row.split_status}')"
+               class="text-xs px-2 py-0.5 rounded-full ${row.split_status === 'pending' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">
+               ${row.split_status === 'pending' ? `Owed ${fmt(row.receivable_amount)}` : 'Settled'}
+             </button>`
+          : '<span class="text-slate-600 text-xs">—</span>';
+
+        // Desktop table row
+        tableRows.push(`
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-4 py-3 text-xs text-slate-300 whitespace-nowrap">${row.entry_date}</td>
+            <td class="px-4 py-3">
+              <div class="text-sm font-medium text-white">${row.category}</div>
+              <div class="text-xs text-slate-400">${row.sub_category || ''} ${row.spending_type ? `· ${row.spending_type}` : ''}</div>
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-300">${row.note || ''}</td>
+            <td class="px-4 py-3 text-xs text-slate-400">${row.payment_mode}</td>
+            <td class="px-4 py-3 text-right font-medium whitespace-nowrap ${typeColor}">
+              ${fmt(row.amount)}
+              ${row.is_split && row.my_share !== null ? `<div class="text-[11px] text-slate-400">My: ${fmt(row.my_share)}</div>` : ''}
+            </td>
+            <td class="px-4 py-3 text-center">${splitBadge}</td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="deleteEntry('${row.id}')" class="text-xs text-slate-500 hover:text-rose-400">Delete</button>
+            </td>
+          </tr>`);
+
+        // Mobile card
+        mobileCards.push(`
+          <div class="p-4 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-medium text-white">${row.category} <span class="text-xs font-normal text-slate-400">${row.sub_category ? `· ${row.sub_category}` : ''}</span></div>
+                <div class="text-xs text-slate-400 mt-0.5">${row.entry_date} · ${row.payment_mode}${row.spending_type ? ` · ${row.spending_type}` : ''}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-semibold ${typeColor}">${fmt(row.amount)}</div>
+                ${row.is_split && row.my_share !== null ? `<div class="text-[11px] text-slate-400">My: ${fmt(row.my_share)}</div>` : ''}
+              </div>
+            </div>
+            ${row.note ? `<div class="text-xs text-slate-300">${row.note}</div>` : ''}
+            <div class="flex items-center justify-between pt-1">
+              <div>${row.is_split ? splitBadge : ''}</div>
+              <button onclick="deleteEntry('${row.id}')" class="text-xs text-slate-500 active:text-rose-400">Delete</button>
+            </div>
+          </div>`);
+      });
+
+      el('sum-income').textContent = fmt(income);
+      el('sum-expense').textContent = fmt(expense);
+      el('sum-saving').textContent = fmt(saving);
+      el('sum-receivable').textContent = fmt(receivable);
+      el('entry-count').textContent = `${data.length} entries`;
+
+      const emptyMsg = `<div class="px-4 py-8 text-center text-slate-500 text-sm">No entries for this month yet.</div>`;
+      el('entries-body').innerHTML = tableRows.length ? tableRows.join('') : `<tr><td colspan="7">${emptyMsg}</td></tr>`;
+      el('entries-mobile').innerHTML = mobileCards.length ? mobileCards.join('') : emptyMsg;
+    }
+
+    el('month-filter').addEventListener('change', loadEntries);
+
+    el('entry-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const isSplit = el('entry-is-split').checked;
+      const amount = parseFloat(el('entry-amount').value);
+      const myShare = isSplit && el('entry-my-share').value !== '' ? parseFloat(el('entry-my-share').value) : null;
+
+      const payload = {
+        entry_date: el('entry-date').value,
+        type: el('entry-type').value,
+        category: el('entry-category').value,
+        sub_category: el('entry-subcategory').value || null,
+        spending_type: el('entry-type').value === 'expense' ? el('entry-spending-type').value : null,
+        amount,
+        payment_mode: el('entry-payment-mode').value,
+        note: el('entry-note').value.trim() || null,
+        is_split: isSplit,
+        my_share: myShare,
+        split_status: isSplit ? el('entry-split-status').value : null
+      };
+
+      const { error } = await db.from('daily_entries').insert(payload);
+      const msg = el('form-msg');
+      msg.classList.remove('hidden', 'text-emerald-400', 'text-rose-400');
+
+      if (error) {
+        msg.textContent = 'Error: ' + error.message;
+        msg.classList.add('text-rose-400');
+      } else {
+        msg.textContent = 'Saved!';
+        msg.classList.add('text-emerald-400');
+        el('entry-amount').value = '';
+        el('entry-note').value = '';
+        el('entry-my-share').value = '';
+        el('entry-is-split').checked = false;
+        el('split-fields').classList.add('hidden');
+        setTimeout(() => msg.classList.add('hidden'), 2000);
+        loadEntries();
+      }
+    });
+
+    window.toggleSplit = async (id, currentStatus) => {
+      const next = currentStatus === 'pending' ? 'settled' : 'pending';
+      await db.from('daily_entries').update({ split_status: next }).eq('id', id);
+      loadEntries();
+    };
+
+    window.deleteEntry = async (id) => {
+      if (!confirm('Delete this entry?')) return;
+      await db.from('daily_entries').delete().eq('id', id);
+      loadEntries();
+    };
+
+    checkSession();
+  </script>
+</body>
+</html>
